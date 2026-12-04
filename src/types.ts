@@ -1,14 +1,12 @@
 /** Shared types for coloring tools, saved pages, and artwork metadata. */
 
 export type Mode =
-  | "numbers"
   | "paint"
   | "draw"
   | "stickers"
   | "make"
   | "delete"
   | "gallery";
-export type Region = { id: string; color: number };
 export type StickerType =
   | "star"
   | "heart"
@@ -41,9 +39,5 @@ export type ScenePage = {
   short: string;
   aria: string;
   tint: string;
-  paths: Record<string, string>;
-  numbers: Record<string, [number, number]>;
-  face: string;
-  details: string;
-  extras: string;
+  image: string;
 };

@@ -1,21 +1,9 @@
-/** Renders the active built-in or custom artwork as interactive SVG regions. */
+/** Renders the active SVG or user-created coloring page. */
 import type { ColoringAppController } from "../hooks/useColoringApp";
-import { regions, sceneElementIds, splitPath } from "../data/coloring";
 
 export default function ColoringArtwork({ app }: { app: ColoringAppController }) {
-  const {
-    mode,
-    pageIndex,
-    selectedColor,
-    selectedFrame,
-    customPixelFills,
-    fills,
-    hintActive,
-    activeCustomPage,
-    activePage,
-    colorRegion,
-    colorCustomPixel,
-  } = app;
+  const { selectedFrame, customPixelFills, activeCustomPage, activePage, colorCustomPixel } =
+    app;
 
   return (
     <svg
@@ -24,67 +12,34 @@ export default function ColoringArtwork({ app }: { app: ColoringAppController })
       role="img"
       aria-label={activeCustomPage?.title || activePage.aria}
     >
-      {/* Palette patterns are defined once and referenced by color fills. */}
       <defs>
-        <pattern
-          id="magic-glitter"
-          width="28"
-          height="28"
-          patternUnits="userSpaceOnUse"
-        >
-          <rect width="28" height="28" fill="#F5B7D7" />
-          <path
-            d="M7 2l1.5 3.5L12 7 8.5 8.5 7 12 5.5 8.5 2 7l3.5-1.5z"
-            fill="#fff"
-          />
-          <circle cx="21" cy="20" r="4" fill="#C4B2F2" />
+        <pattern id="magic-glitter" width="28" height="28" patternUnits="userSpaceOnUse">
+          <rect width="28" height="28" fill="#f3d9ff" />
+          <path d="M7 3L8.5 7.5 13 9 8.5 10.5 7 15 5.5 10.5 1 9 5.5 7.5Z" fill="#b879e8" />
+          <circle cx="21" cy="19" r="2" fill="#ffc65c" />
         </pattern>
-        <pattern
-          id="pastel-party"
-          width="36"
-          height="36"
-          patternUnits="userSpaceOnUse"
-          patternTransform="rotate(25)"
-        >
-          <rect width="36" height="36" fill="#BFE7F7" />
-          <path d="M0 0h12v36H0z" fill="#F8C3D8" />
-          <path d="M24 0h12v36H24z" fill="#C8E8C9" />
+        <pattern id="pastel-party" width="24" height="24" patternUnits="userSpaceOnUse">
+          <rect width="24" height="24" fill="#ffe2ec" />
+          <circle cx="6" cy="7" r="3" fill="#9adbd2" />
+          <circle cx="18" cy="16" r="4" fill="#d9c1ff" />
+          <path d="M3 19l4-3 3 4" fill="none" stroke="#ffc65c" strokeWidth="2" />
         </pattern>
-        <pattern
-          id="polka-dots"
-          width="26"
-          height="26"
-          patternUnits="userSpaceOnUse"
-        >
-          <rect width="26" height="26" fill="#F58EBB" />
-          <circle cx="7" cy="7" r="4" fill="#FFF8ED" />
-          <circle cx="20" cy="20" r="4" fill="#FFF8ED" />
+        <pattern id="polka-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+          <rect width="22" height="22" fill="#fff3c9" />
+          <circle cx="6" cy="6" r="3" fill="#f58a91" />
+          <circle cx="17" cy="17" r="3" fill="#73c9bc" />
         </pattern>
-        <linearGradient
-          id="rainbow-ombre"
-          x1="0"
-          y1="0"
-          x2="1"
-          y2="1"
-        >
-          <stop offset="0" stopColor="#F7A9C4" />
-          <stop offset=".25" stopColor="#F8D878" />
-          <stop offset=".5" stopColor="#9DDFC2" />
-          <stop offset=".75" stopColor="#9FD5F5" />
-          <stop offset="1" stopColor="#B7A6E8" />
+        <linearGradient id="rainbow-ombre" x1="0" x2="1" y1="0" y2="1">
+          <stop offset="0%" stopColor="#ff9eb6" />
+          <stop offset="28%" stopColor="#ffd166" />
+          <stop offset="52%" stopColor="#9adbd2" />
+          <stop offset="76%" stopColor="#9bb8ff" />
+          <stop offset="100%" stopColor="#c99bff" />
         </linearGradient>
-        <pattern
-          id="starry-night"
-          width="34"
-          height="34"
-          patternUnits="userSpaceOnUse"
-        >
-          <rect width="34" height="34" fill="#384A8C" />
-          <path
-            d="M9 4l1.5 3.5L14 9l-3.5 1.5L9 14l-1.5-3.5L4 9l3.5-1.5z"
-            fill="#FFE98A"
-          />
-          <circle cx="26" cy="24" r="2.5" fill="#FFFDF9" />
+        <pattern id="starry-night" width="30" height="30" patternUnits="userSpaceOnUse">
+          <rect width="30" height="30" fill="#454b91" />
+          <path d="M8 3l1.5 4.5L14 9l-4.5 1.5L8 15l-1.5-4.5L2 9l4.5-1.5Z" fill="#ffe27a" />
+          <circle cx="23" cy="20" r="2" fill="#fff3c9" />
         </pattern>
       </defs>
       <rect
@@ -93,7 +48,6 @@ export default function ColoringArtwork({ app }: { app: ColoringAppController })
         rx="24"
         fill={activeCustomPage ? "#FFFDF9" : activePage.tint}
       />
-      {/* Custom pages render saved images/pixels; built-in pages map named regions. */}
       {activeCustomPage ? (
         activeCustomPage.type === "freehand" ? (
           <image
@@ -117,8 +71,7 @@ export default function ColoringArtwork({ app }: { app: ColoringAppController })
                 width={cell}
                 height={cell}
                 fill={
-                  customPixelFills[activeCustomPage.id]?.[pixel] ||
-                  "#fff"
+                  customPixelFills[activeCustomPage.id]?.[pixel] || "#fff"
                 }
                 stroke="#3d3544"
                 strokeWidth={Math.max(1.5, 32 / size)}
@@ -128,137 +81,15 @@ export default function ColoringArtwork({ app }: { app: ColoringAppController })
           })
         )
       ) : (
-        <>
-          {regions
-            .filter((region) =>
-              [
-                "sun",
-                "cloud-one",
-                "cloud-two",
-                "grass",
-                "tail",
-                "tail-tip",
-              ].includes(region.id),
-            )
-            .map((region) =>
-              splitPath(activePage.paths[region.id]).map(
-                (path, pathIndex) => (
-                  <path
-                    key={`${region.id}-${pathIndex}`}
-                    id={`${sceneElementIds[pageIndex][region.id]}${pathIndex ? `-${pathIndex + 1}` : ""}`}
-                    d={path}
-                    className={`color-region ${hintActive && region.color === selectedColor && !fills[region.id] ? "hint-target" : ""}`}
-                    fill={fills[region.id] || "#fff"}
-                    stroke="#5b5361"
-                    strokeWidth="4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    onClick={() => colorRegion(region)}
-                  />
-                ),
-              ),
-            )}
-          {regions
-            .filter((region) =>
-              [
-                "body",
-                "stripe-one",
-                "stripe-two",
-                "stripe-three",
-              ].includes(region.id),
-            )
-            .map((region) =>
-              splitPath(activePage.paths[region.id]).map(
-                (path, pathIndex) => (
-                  <path
-                    key={`${region.id}-${pathIndex}`}
-                    id={`${sceneElementIds[pageIndex][region.id]}${pathIndex ? `-${pathIndex + 1}` : ""}`}
-                    d={path}
-                    className={`color-region ${hintActive && region.color === selectedColor && !fills[region.id] ? "hint-target" : ""}`}
-                    fill={fills[region.id] || "#fff"}
-                    stroke="#5b5361"
-                    strokeWidth="4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    onClick={() => colorRegion(region)}
-                  />
-                ),
-              ),
-            )}
-          <g className="face-lines">
-            {splitPath(activePage.face).map((path, pathIndex) => (
-              <path
-                key={pathIndex}
-                id={`${activePage.short.toLowerCase()}-face-line-${pathIndex + 1}`}
-                d={path}
-                strokeWidth="4"
-                strokeLinecap="round"
-              />
-            ))}
-          </g>
-          {regions
-            .filter((region) =>
-              ["cupcake", "wrapper", "cherry"].includes(region.id),
-            )
-            .map((region) =>
-              splitPath(activePage.paths[region.id]).map(
-                (path, pathIndex) => (
-                  <path
-                    key={`${region.id}-${pathIndex}`}
-                    id={`${sceneElementIds[pageIndex][region.id]}${pathIndex ? `-${pathIndex + 1}` : ""}`}
-                    d={path}
-                    className={`color-region ${hintActive && region.color === selectedColor && !fills[region.id] ? "hint-target" : ""}`}
-                    fill={fills[region.id] || "#fff"}
-                    stroke="#5b5361"
-                    strokeWidth="4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    onClick={() => colorRegion(region)}
-                  />
-                ),
-              ),
-            )}
-          <g className="detail-lines">
-            {splitPath(activePage.details).map(
-              (path, pathIndex) => (
-                <path
-                  key={pathIndex}
-                  id={`${activePage.short.toLowerCase()}-detail-line-${pathIndex + 1}`}
-                  d={path}
-                  strokeWidth="4"
-                  strokeLinecap="round"
-                />
-              ),
-            )}
-          </g>
-          {mode === "numbers" &&
-            regions.map(
-              (region) =>
-                !fills[region.id] && (
-                  <text
-                    key={region.id}
-                    className="region-number"
-                    x={activePage.numbers[region.id][0]}
-                    y={activePage.numbers[region.id][1]}
-                  >
-                    {region.color + 1}
-                  </text>
-                ),
-            )}
-          <g className="cute-details">
-            {splitPath(activePage.extras).map((path, pathIndex) => (
-              <path
-                key={pathIndex}
-                id={`${activePage.short.toLowerCase()}-decoration-${pathIndex + 1}`}
-                d={path}
-                strokeWidth="4"
-                strokeLinecap="round"
-              />
-            ))}
-          </g>
-        </>
+        <image
+          href={activePage.image}
+          x="0"
+          y="0"
+          width="520"
+          height="520"
+          preserveAspectRatio="xMidYMid meet"
+        />
       )}
-      {/* Keep the selected frame as a non-interactive overlay above the art. */}
       <g
         id={`artwork-frame-${selectedFrame}`}
         className="artwork-frame"

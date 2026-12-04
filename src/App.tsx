@@ -6,7 +6,13 @@ import { useColoringApp } from "./hooks/useColoringApp";
 
 export default function App() {
   const app = useColoringApp();
-  const { mode, galleryItems, progress, activeCustomPage, savePicture } = app;
+  const {
+    mode,
+    galleryItems,
+    progress,
+    activeCustomPage,
+    savePicture,
+  } = app;
 
   return (
     <div className="app-shell">
@@ -30,11 +36,14 @@ export default function App() {
                     ? `${galleryItems.length} saved`
                     : activeCustomPage?.type === "freehand"
                       ? "Custom page"
-                      : progress === 100
-                        ? "Masterpiece!"
-                        : `${progress}% colored`}
+                      : activeCustomPage
+                        ? `${progress}% colored`
+                        : "Coloring page"}
             </span>
-            <div className="progress-track">
+            <div
+              className="progress-track"
+              hidden={!activeCustomPage}
+            >
               <div style={{ width: `${progress}%` }} />
             </div>
           </div>

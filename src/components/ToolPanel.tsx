@@ -5,10 +5,7 @@ import {
   palette,
   paletteGroups,
   pages,
-  regions,
-  sceneElementIds,
   shapes,
-  splitPath,
   stickers,
 } from "../data/coloring";
 
@@ -39,7 +36,6 @@ export default function ToolPanel({ app }: { app: ColoringAppController }) {
     switchMode,
     undo,
     clearAll,
-    showHint,
     openMaker,
     changePage,
   } = app;
@@ -50,20 +46,6 @@ export default function ToolPanel({ app }: { app: ColoringAppController }) {
       <div>
         <p className="eyebrow">Choose a mode</p>
         <div className="mode-grid">
-          <button
-            className={mode === "numbers" ? "active" : ""}
-            onClick={() => {
-              switchMode("numbers");
-              if (selectedColor > 5) setSelectedColor(0);
-            }}
-          >
-            <Icon name="sparkle" />
-            <span>
-              Color by
-              <br />
-              number
-            </span>
-          </button>
           <button
             className={mode === "paint" ? "active" : ""}
             onClick={() => switchMode("paint")}
@@ -161,32 +143,14 @@ export default function ToolPanel({ app }: { app: ColoringAppController }) {
                 aria-hidden="true"
               >
                 <rect width="520" height="520" rx="40" fill={page.tint} />
-                {regions.map((region) =>
-                  splitPath(page.paths[region.id]).map(
-                    (path, pathIndex) => (
-                      <path
-                        key={`${region.id}-${pathIndex}`}
-                        id={`preview-${index}-${sceneElementIds[index][region.id]}-${pathIndex}`}
-                        d={path}
-                        fill="#fff"
-                        stroke="#62586a"
-                        strokeWidth="7"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    ),
-                  ),
-                )}
-                {splitPath(page.face).map((path, pathIndex) => (
-                  <path
-                    key={`face-${pathIndex}`}
-                    d={path}
-                    fill="none"
-                    stroke="#62586a"
-                    strokeWidth="7"
-                    strokeLinecap="round"
-                  />
-                ))}
+                <image
+                  href={page.image}
+                  x="0"
+                  y="0"
+                  width="520"
+                  height="520"
+                  preserveAspectRatio="xMidYMid meet"
+                />
               </svg>
               <span>{page.short}</span>
             </button>
@@ -264,18 +228,12 @@ export default function ToolPanel({ app }: { app: ColoringAppController }) {
                       }
                       style={{ background: color.swatch || color.value }}
                       onClick={() => {
-                        if (mode === "numbers" && color.index > 5)
-                          switchMode("paint");
                         setSelectedColor(color.index);
                       }}
                     >
-                      {mode === "numbers" && color.index < 6 && (
-                        <span>{color.index + 1}</span>
+                      {selectedColor === color.index && (
+                        <Icon name="check" size={17} />
                       )}
-                      {mode !== "numbers" &&
-                        selectedColor === color.index && (
-                          <Icon name="check" size={17} />
-                        )}
                     </button>
                   ))}
                 </div>
@@ -298,7 +256,6 @@ export default function ToolPanel({ app }: { app: ColoringAppController }) {
             onChange={(event) => {
               setCustomColor(event.target.value);
               setSelectedColor(palette.length);
-              if (mode === "numbers") switchMode("paint");
             }}
           />
         </label>
@@ -422,13 +379,6 @@ export default function ToolPanel({ app }: { app: ColoringAppController }) {
           <p>{message}</p>
         </div>
       </div>
-
-      {mode === "numbers" && (
-        <button className="hint-button" onClick={showHint}>
-          <Icon name="sparkle" size={17} /> Hint: show number{" "}
-          {selectedColor + 1}
-        </button>
-      )}
 
       <div className="edit-actions">
         <button onClick={undo}>

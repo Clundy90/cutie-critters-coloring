@@ -6,11 +6,10 @@ import type {
   FrameType,
   GalleryItem,
   Mode,
-  Region,
   ShapeType,
   StickerType,
 } from "../types";
-import { palette, pages, regions, stickers } from "../data/coloring";
+import { palette, pages, stickers } from "../data/coloring";
 import {
   CUSTOM_PAGES_KEY,
   GALLERY_KEY,
@@ -26,10 +25,11 @@ import {
   MAX_COLOR_UNDO_STEPS,
 } from "../lib/constants";
 import { drawShape, drawSticker } from "../lib/drawing";
+import { findFloodFillRegion } from "../lib/floodFill";
 
 export function useColoringApp() {
   // Tool selections and artwork state that drive the controls and coloring view.
-  const [mode, setMode] = useState<Mode>("numbers");
+  const [mode, setMode] = useState<Mode>("paint");
   const [pageIndex, setPageIndex] = useState(0);
   const [selectedColor, setSelectedColor] = useState(0);
   const [customColor, setCustomColor] = useState("#F06C9B");
@@ -54,16 +54,8 @@ export function useColoringApp() {
   const [customPixelFills, setCustomPixelFills] = useState<
     Record<string, Record<number, string>>
   >({});
-  const [fills, setFills] = useState<Record<string, string>>({});
-  const [pageFills, setPageFills] = useState<
-    Record<number, Record<string, string>>
-  >({});
-  const [history, setHistory] = useState<Record<string, string>[]>([]);
-  const [message, setMessage] = useState(
-    "Pick a color, then tap its matching number!",
-  );
+  const [message, setMessage] = useState("Pick a color and start creating!");
   const [brushSize, setBrushSize] = useState(12);
-  const [hintActive, setHintActive] = useState(false);
 
   // Canvas refs keep high-frequency pointer updates and undo snapshots off React state.
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -76,17 +68,15 @@ export function useColoringApp() {
   const drawingHistory = useRef<ImageData[]>([]);
   const pageDrawings = useRef<Record<number, ImageData>>({});
   const pageDrawingHistories = useRef<Record<number, ImageData[]>>({});
-  const pageColorHistories = useRef<Record<number, Record<string, string>[]>>(
-    {},
-  );
+  const svgPageSources = useRef<Record<number, ImageData>>({});
+  const svgPageReady = useRef(false);
   const customPixelHistories = useRef<Record<string, Record<number, string>[]>>(
     {},
   );
   const makerDraft = useRef<ImageData | null>(null);
   const discardMakerDraft = useRef(false);
-  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Resolve the active built-in or user-created page and its progress display.
+  // Resolve the active SVG or user-created page and its progress display.
   const activeCustomPage =
     pageIndex >= pages.length
       ? customPages[pageIndex - pages.length]
@@ -100,26 +90,17 @@ export function useColoringApp() {
   const completed =
     activeCustomPage?.type === "pixel"
       ? Object.keys(customPixelFills[activeCustomPage.id] || {}).length
-      : regions.filter((region) => fills[region.id]).length;
+      : 0;
   const totalColorable =
     activeCustomPage?.type === "pixel"
       ? activeCustomPage.pixels?.length || 1
-      : regions.length;
+      : 0;
   const progress =
-    activeCustomPage?.type === "freehand"
-      ? 0
-      : Math.round((completed / totalColorable) * 100);
+    totalColorable > 0 ? Math.round((completed / totalColorable) * 100) : 0;
 
   useEffect(() => {
     galleryItemsRef.current = galleryItems;
   }, [galleryItems]);
-
-  useEffect(
-    () => () => {
-      if (hintTimer.current) clearTimeout(hintTimer.current);
-    },
-    [],
-  );
 
   // Restore per-page canvas drawings and preserve an unfinished maker draft between modes.
   useEffect(() => {
@@ -130,6 +111,74 @@ export function useColoringApp() {
     const savedDrawing = pageDrawings.current[pageIndex];
     if (ctx && savedDrawing) ctx.putImageData(savedDrawing, 0, 0);
   }, [mode, pageIndex]);
+
+  useEffect(() => {
+    if (activeCustomPage || !("image" in activePage)) {
+      svgPageReady.current = false;
+      return;
+    }
+
+    const cachedSource = svgPageSources.current[pageIndex];
+    if (cachedSource) {
+      svgPageReady.current = true;
+      return;
+    }
+
+    let cancelled = false;
+    svgPageReady.current = false;
+    const image = new Image();
+    image.onload = () => {
+      if (cancelled) return;
+      if (!image.naturalWidth || !image.naturalHeight) {
+        setMessage("This coloring page could not be loaded.");
+        return;
+      }
+
+      const sourceCanvas = document.createElement("canvas");
+      sourceCanvas.width = EXPORT_SIZE;
+      sourceCanvas.height = EXPORT_SIZE;
+      const context = sourceCanvas.getContext("2d", {
+        willReadFrequently: true,
+      });
+      if (!context) {
+        setMessage("This coloring page could not be prepared for filling.");
+        return;
+      }
+
+      const aspectRatio = image.naturalWidth / image.naturalHeight;
+      const width = Math.min(EXPORT_SIZE, EXPORT_SIZE * aspectRatio);
+      const height = Math.min(EXPORT_SIZE, EXPORT_SIZE / aspectRatio);
+      context.fillStyle = "#FFFDF9";
+      context.fillRect(0, 0, EXPORT_SIZE, EXPORT_SIZE);
+      context.drawImage(
+        image,
+        (EXPORT_SIZE - width) / 2,
+        (EXPORT_SIZE - height) / 2,
+        width,
+        height,
+      );
+      svgPageSources.current[pageIndex] = context.getImageData(
+        0,
+        0,
+        EXPORT_SIZE,
+        EXPORT_SIZE,
+      );
+      svgPageReady.current = true;
+    };
+    image.onerror = () => {
+      if (!cancelled) {
+        svgPageReady.current = false;
+        setMessage("This coloring page could not be loaded.");
+      }
+    };
+    image.src = activePage.image;
+
+    return () => {
+      cancelled = true;
+      image.onload = null;
+      image.onerror = null;
+    };
+  }, [activeCustomPage, activePage, pageIndex]);
 
   useEffect(() => {
     if (mode !== "make" || makeType !== "freehand") return;
@@ -165,7 +214,6 @@ export function useColoringApp() {
         canvas.height,
       );
     pageDrawingHistories.current[pageIndex] = [...drawingHistory.current];
-    pageColorHistories.current[pageIndex] = [...history];
   };
 
   const switchMode = (nextMode: Mode) => {
@@ -175,38 +223,13 @@ export function useColoringApp() {
     setMode(nextMode);
   };
 
-  // Coloring actions update fills and bounded undo history for the active page.
-  const colorRegion = (region: Region) => {
-    if (mode !== "numbers" && mode !== "paint") return;
-    if (mode === "numbers" && selectedColor !== region.color) {
-      setMessage(`Almost! Try color ${region.color + 1}.`);
-      return;
-    }
-    setHistory((previous) => [
-      ...previous.slice(-(MAX_COLOR_UNDO_STEPS - 1)),
-      fills,
-    ]);
-    setFills((previous) => {
-      const next = {
-        ...previous,
-        [region.id]:
-          mode === "numbers" ? palette[region.color].value : activeColor.value,
-      };
-      setPageFills((allPages) => ({ ...allPages, [pageIndex]: next }));
-      return next;
-    });
-    setMessage(
-      mode === "numbers"
-        ? "Perfect match! Keep going!"
-        : `${activeColor.name} looks great!`,
-    );
-  };
-
   const undo = () => {
     if (
       (mode === "draw" ||
         mode === "stickers" ||
-        (mode === "paint" && activeCustomPage?.type === "freehand")) &&
+        (mode === "paint" &&
+          (activeCustomPage?.type === "freehand" ||
+            (!activeCustomPage && "image" in activePage)))) &&
       drawingHistory.current.length
     ) {
       const ctx = canvasRef.current?.getContext("2d");
@@ -225,12 +248,6 @@ export function useColoringApp() {
         }));
       }
       return;
-    }
-    const previous = history.at(-1);
-    if (previous) {
-      setFills(previous);
-      setPageFills((allPages) => ({ ...allPages, [pageIndex]: previous }));
-      setHistory((items) => items.slice(0, -1));
     }
   };
 
@@ -251,24 +268,18 @@ export function useColoringApp() {
       setMessage("A fresh page! Make it colorful.");
       return;
     }
-    setHistory((previous) => [
-      ...previous.slice(-(MAX_COLOR_UNDO_STEPS - 1)),
-      fills,
-    ]);
-    setFills({});
-    setPageFills((allPages) => ({ ...allPages, [pageIndex]: {} }));
     const canvas = canvasRef.current;
-    canvas?.getContext("2d")?.clearRect(0, 0, ART_SIZE, ART_SIZE);
-    drawingHistory.current = [];
-    pageDrawingHistories.current[pageIndex] = [];
+    const context = canvas?.getContext("2d");
+    if (canvas && context) {
+      drawingHistory.current.push(
+        context.getImageData(0, 0, canvas.width, canvas.height),
+      );
+      if (drawingHistory.current.length > MAX_CANVAS_UNDO_STEPS)
+        drawingHistory.current.shift();
+      context.clearRect(0, 0, ART_SIZE, ART_SIZE);
+      pageDrawingHistories.current[pageIndex] = [...drawingHistory.current];
+    }
     setMessage("A fresh page! Make it colorful.");
-  };
-
-  const showHint = () => {
-    if (hintTimer.current) clearTimeout(hintTimer.current);
-    setHintActive(true);
-    setMessage(`Look for the glowing ${selectedColor + 1} shapes!`);
-    hintTimer.current = setTimeout(() => setHintActive(false), 2200);
   };
 
   const openMaker = () => {
@@ -469,10 +480,7 @@ export function useColoringApp() {
     setCustomPages(nextPages);
     const nextIndex = pages.length + nextPages.length - 1;
     setPageIndex(nextIndex);
-    setFills({});
-    setHistory([]);
     drawingHistory.current = [];
-    pageColorHistories.current[nextIndex] = [];
     pageDrawingHistories.current[nextIndex] = [];
     if (makeType === "freehand") discardMakerDraft.current = true;
     setMode("paint");
@@ -481,7 +489,7 @@ export function useColoringApp() {
     setMessage("Your new page is in the coloring book!");
   };
 
-  // Page-management actions keep saved artwork, fills, and undo buffers aligned by index.
+  // Page-management actions keep saved artwork and undo buffers aligned by index.
   const deleteCustomPage = (customIndex: number) => {
     const targetIndex = pages.length + customIndex;
     const pageToDelete = customPages[customIndex];
@@ -510,24 +518,17 @@ export function useColoringApp() {
       });
       return shifted;
     };
-    const shiftedPageFills = removePageIndex(pageFills);
-    setPageFills(shiftedPageFills);
     pageDrawings.current = removePageIndex(pageDrawings.current);
     const shiftedDrawingHistories = removePageIndex(
       pageDrawingHistories.current,
     );
     pageDrawingHistories.current = shiftedDrawingHistories;
-    const shiftedColorHistories = removePageIndex(pageColorHistories.current);
-    pageColorHistories.current = shiftedColorHistories;
-
     if (pageIndex === targetIndex) {
       const nextIndex =
         mode === "delete" && nextPages.length
           ? pages.length + Math.min(customIndex, nextPages.length - 1)
           : 0;
       setPageIndex(nextIndex);
-      setFills(shiftedPageFills[nextIndex] || {});
-      setHistory(shiftedColorHistories[nextIndex] || []);
       drawingHistory.current = [...(shiftedDrawingHistories[nextIndex] || [])];
       if (mode !== "delete") setMode("paint");
       const canvas = canvasRef.current;
@@ -549,10 +550,8 @@ export function useColoringApp() {
     const ctx = canvas?.getContext("2d");
     setPageIndex(nextIndex);
     setDeleteConfirm(false);
-    setFills(pageFills[nextIndex] || {});
     if ((nextIndex >= pages.length && mode !== "delete") || mode === "make")
       setMode("paint");
-    setHistory(pageColorHistories.current[nextIndex] || []);
     setMessage("New page! Pick a color and make it yours.");
     drawingHistory.current = [
       ...(pageDrawingHistories.current[nextIndex] || []),
@@ -572,6 +571,62 @@ export function useColoringApp() {
     };
   };
 
+  const fillSvgRegion = (
+    ctx: CanvasRenderingContext2D,
+    canvas: HTMLCanvasElement,
+    x: number,
+    y: number,
+  ) => {
+    const source = svgPageSources.current[pageIndex];
+    if (!svgPageReady.current || !source) {
+      setMessage("The coloring page is still loading. Try again in a moment.");
+      return;
+    }
+
+    const region = findFloodFillRegion(
+      source,
+      Math.round(x * CANVAS_SCALE),
+      Math.round(y * CANVAS_SCALE),
+    );
+    if (!region) {
+      setMessage("That area is not enclosed. Tap inside a closed shape.");
+      return;
+    }
+
+    const fillCanvas = document.createElement("canvas");
+    fillCanvas.width = canvas.width;
+    fillCanvas.height = canvas.height;
+    const fillContext = fillCanvas.getContext("2d");
+    if (!fillContext) {
+      setMessage("The fill could not be prepared. Please try again.");
+      return;
+    }
+
+    fillContext.fillStyle = activeColor.paint || activeColor.value;
+    fillContext.fillRect(0, 0, 1, 1);
+    const [red, green, blue, alpha] = fillContext.getImageData(0, 0, 1, 1).data;
+    const fillImage = fillContext.createImageData(canvas.width, canvas.height);
+    for (const pixel of region) {
+      const offset = pixel * 4;
+      fillImage.data[offset] = red;
+      fillImage.data[offset + 1] = green;
+      fillImage.data[offset + 2] = blue;
+      fillImage.data[offset + 3] = alpha;
+    }
+    fillContext.putImageData(fillImage, 0, 0);
+
+    drawingHistory.current.push(
+      ctx.getImageData(0, 0, canvas.width, canvas.height),
+    );
+    if (drawingHistory.current.length > MAX_CANVAS_UNDO_STEPS)
+      drawingHistory.current.shift();
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(fillCanvas, 0, 0);
+    ctx.restore();
+    setMessage(`${activeColor.name} fill added!`);
+  };
+
   // Drawing and sticker input is kept on the canvas so it can be resized and exported.
   const startDrawing = (event: PointerEvent<HTMLCanvasElement>) => {
     if (
@@ -584,6 +639,11 @@ export function useColoringApp() {
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
     ctx.setTransform(CANVAS_SCALE, 0, 0, CANVAS_SCALE, 0, 0);
+    if (mode === "paint" && !activeCustomPage) {
+      const point = pointerPosition(event);
+      fillSvgRegion(ctx, canvas, point.x, point.y);
+      return;
+    }
     drawingHistory.current.push(
       ctx.getImageData(0, 0, canvas.width, canvas.height),
     );
@@ -804,18 +864,10 @@ export function useColoringApp() {
     setDeleteConfirm,
     customPixelFills,
     setCustomPixelFills,
-    fills,
-    setFills,
-    pageFills,
-    setPageFills,
-    history,
-    setHistory,
     message,
     setMessage,
     brushSize,
     setBrushSize,
-    hintActive,
-    setHintActive,
     canvasRef,
     makeCanvasRef,
     activeCustomPage,
@@ -826,10 +878,8 @@ export function useColoringApp() {
     progress,
     snapshotCurrentPage,
     switchMode,
-    colorRegion,
     undo,
     clearAll,
-    showHint,
     openMaker,
     startMakingOutline,
     drawMakingOutline,

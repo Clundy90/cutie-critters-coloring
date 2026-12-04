@@ -371,7 +371,9 @@ export default function Workspace({ app }: { app: ColoringAppController }) {
               className={
                 mode === "draw" ||
                 mode === "stickers" ||
-                (mode === "paint" && activeCustomPage?.type === "freehand")
+                (mode === "paint" &&
+                  (activeCustomPage?.type === "freehand" ||
+                    !activeCustomPage))
                   ? `drawing-canvas active ${mode}`
                   : "drawing-canvas"
               }
@@ -381,7 +383,7 @@ export default function Workspace({ app }: { app: ColoringAppController }) {
               onPointerCancel={stopDrawing}
               onLostPointerCapture={stopDrawing}
             />
-            {activeCustomPage?.type !== "freehand" &&
+            {activeCustomPage?.type === "pixel" &&
               completed === totalColorable && (
                 <>
                   <div className="confetti" aria-hidden="true">

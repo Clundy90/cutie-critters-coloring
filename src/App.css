@@ -642,25 +642,6 @@ main {
   background: #f8f5fa;
   color: var(--purple);
 }
-.hint-button {
-  width: 100%;
-  border: 1.5px solid #d8c9f0;
-  border-radius: 12px;
-  padding: 10px 12px;
-  background: #f7f2ff;
-  color: var(--purple);
-  font-size: 11px;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-}
-.hint-button:hover {
-  background: #eee5fb;
-  border-color: var(--purple);
-}
-
 /* Coloring workspace, maker screens, artwork frame, and canvas layers. */
 .workspace {
   padding: 27px 38px 20px;
@@ -1108,67 +1089,7 @@ h1 {
 .drawing-canvas.stickers {
   cursor: copy;
 }
-.color-region {
-  stroke: var(--line);
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  cursor: pointer;
-  transition:
-    fill 0.2s ease,
-    filter 0.2s ease;
-}
-.color-region:hover {
-  filter: brightness(0.97);
-}
-.face-lines,
-.detail-lines,
-.sun-rays,
-.flowers {
-  fill: none;
-  stroke: var(--line);
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  pointer-events: none;
-}
-.cute-details {
-  stroke: var(--line);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  pointer-events: none;
-}
-.cute-details path {
-  fill: #f4a8c4;
-}
-.cute-details circle {
-  fill: #f4a8c4;
-  stroke: none;
-  opacity: 0.65;
-}
 .artwork-frame {
-  pointer-events: none;
-}
-.hint-target {
-  animation: hint-glow 0.7s ease-in-out infinite alternate;
-}
-@keyframes hint-glow {
-  from {
-    filter: drop-shadow(0 0 1px #fff);
-    stroke: #7455bf;
-  }
-  to {
-    filter: drop-shadow(0 0 9px #f06c9b);
-    stroke: #ed4f99;
-  }
-}
-.region-number {
-  text-anchor: middle;
-  font-family: "Fredoka", sans-serif;
-  font-size: 13px;
-  font-weight: 700;
-  fill: #8b828e;
   pointer-events: none;
 }
 .complete-badge {
@@ -1324,11 +1245,6 @@ h1 {
 @media (prefers-reduced-motion: reduce) {
   .confetti {
     display: none;
-  }
-  .hint-target {
-    animation: none;
-    filter: drop-shadow(0 0 7px #f06c9b);
-    stroke: #ed4f99;
   }
 }
 
